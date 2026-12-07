@@ -66,4 +66,8 @@ export class UpdateOrderDto {
   @IsObject()
   addl_attr?: object;
 
+  @IsOptional()
+  @Allow()
+  dispatchedDate?: Date | string | null;
+
 }

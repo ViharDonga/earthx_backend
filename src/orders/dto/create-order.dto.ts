@@ -69,5 +69,9 @@ export class CreateOrderDto {
   addl_attr?: object;
 
   @IsOptional()
+  @Allow()
+  dispatchedDate?: Date | string | null;
+
+  @IsOptional()
   createdAt?: Date;
 }

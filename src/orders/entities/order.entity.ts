@@ -67,6 +67,9 @@ export class Order {
   @Column({ type: 'json', nullable: true })
   addl_attr: object
 
+  @Column({ type: 'datetime', nullable: true })
+  dispatchedDate: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

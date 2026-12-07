@@ -50,14 +50,29 @@ export class OrdersService {
         }
       }
 
-      const { company_id, product_id, rank: _ignoredRank, ...orderFields } =
-        createOrderDto;
+      const {
+        company_id,
+        product_id,
+        rank: _ignoredRank,
+        dispatchedDate: requestedDispatchedDate,
+        ...orderFields
+      } = createOrderDto;
+      const dispatchedDate =
+        requestedDispatchedDate !== undefined
+          ? requestedDispatchedDate
+            ? new Date(requestedDispatchedDate)
+            : null
+          : this.isDispatched(processName, status)
+            ? new Date()
+            : null;
+
       const order = manager.create(Order, {
         ...orderFields,
         companyId: createOrderDto.companyId ?? company_id,
         productId: createOrderDto.productId ?? product_id,
         process: processName,
         rank: targetRank,
+        dispatchedDate,
       });
 
       return await manager.save(order);
@@ -262,6 +277,22 @@ export class OrdersService {
     const nextStatus = (patch.order_status as string) ?? prevStatus;
     const wasOnBoard = !this.isOffBoard(prevProcess, prevStatus);
     const willBeOnBoard = !this.isOffBoard(nextProcess, nextStatus);
+    const wasDispatched = this.isDispatched(prevProcess, prevStatus);
+    const willBeDispatched = this.isDispatched(nextProcess, nextStatus);
+
+    if (patch.dispatchedDate !== undefined) {
+      patch.dispatchedDate = patch.dispatchedDate
+        ? new Date(patch.dispatchedDate as string | Date)
+        : null;
+    } else if (!wasDispatched && willBeDispatched) {
+      patch.dispatchedDate = new Date();
+    } else if (
+      wasDispatched &&
+      !willBeDispatched &&
+      nextStatus.toUpperCase() !== 'DELETED'
+    ) {
+      patch.dispatchedDate = null;
+    }
 
     await this.dataSource.transaction(async (manager) => {
       if (wasOnBoard && !willBeOnBoard) {
@@ -311,6 +342,12 @@ export class OrdersService {
     const p = this.normalizeProcess(process).toUpperCase();
     const s = (status || 'OPEN').toUpperCase();
     return p === 'DISPATCHED' || s === 'CLOSE' || s === 'DELETED';
+  }
+
+  private isDispatched(process?: string | null, status?: string | null): boolean {
+    const p = this.normalizeProcess(process).toUpperCase();
+    const s = (status || 'OPEN').toUpperCase();
+    return s !== 'DELETED' && (p === 'DISPATCHED' || s === 'CLOSE');
   }
 
   private boardWhere(alias = 'order'): string {
